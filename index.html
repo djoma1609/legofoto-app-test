@@ -123,13 +123,14 @@
     <section class="card">
       <h2><span class="num">2</span> Einstellungen</h2>
       <label class="row">Hintergrund<input id="tol" type="range" min="10" max="140" value="48"><output id="tolO"></output></label>
-      <label class="row">Länge (Noppen)<input id="len" type="range" min="14" max="28" step="1" value="20"><output id="lenO"></output></label>
+      <label class="row">Größe<select id="gr" style="grid-column:2/4"><option value="k">klein · 16 Noppen</option><option value="m" selected>mittel · 20 Noppen</option><option value="g">groß · 24 Noppen</option></select></label>
+      <label class="row" style="display:none">Länge (nur fürs Messwerkzeug)<input id="len" type="range" min="14" max="28" step="1" value="20"><output id="lenO"></output></label>
       <label class="row">Farben max.<input id="ncol" type="range" min="2" max="8" value="4"><output id="ncolO"></output></label>
       <label class="row">Front zeigt nach<select id="face" style="grid-column:2/4"><option value="r">rechts</option><option value="l">links</option></select></label>
       <label class="chk"><input id="optSlope" type="checkbox" checked> Schrägen und Bögen statt Treppenstufen</label>
       <label class="chk"><input id="optTile" type="checkbox" checked> Glatte Oberfläche (Fliesen)</label>
       <label class="chk"><input id="optGlass" type="checkbox" checked> Front- und Heckscheibe getönt</label>
-      <p class="hint">Breite fest 8 Noppen, Räder 24 mm – wie bei den aktuellen Speed-Champions-Autos. Regler-Änderungen setzen manuelle Korrekturen zurück.</p>
+      <p class="hint">Breite fest 8 Noppen, Räder 24 mm – wie bei den aktuellen Speed-Champions-Autos. Die Größe legt die Länge fest, die Höhe wächst mit. Passt eine Länge nicht sauber, nimmt die App ein bis zwei Noppen mehr oder weniger. Änderungen hier setzen manuelle Korrekturen zurück.</p>
     </section>
 
     <section class="card">
@@ -228,7 +229,7 @@ const STUD = 8, PL = 3.2, W = 8;          // mm, mm, Breite in Noppen
 const WHEEL_R = 12, WHEEL_W = 12, WHEEL_Y = 6.1;
 
 /* ---------- Zustand ---------- */
-const S = { ph:{side:null, front:null}, L:20, HT:0, grid:null, fgrid:null, paint:-1, model:null, step:0, steps:[], target:"side", merk:null, vor:null };   // merk: Merkfarbe der Fenster eines Listen-Autos; vor: Regler vor dem Listen-Auto
+const S = { ph:{side:null, front:null}, L:20, HT:0, grid:null, fgrid:null, paint:-1, model:null, step:0, steps:[], target:"side", merk:null, vor:null, gr:"m" };   // merk: Merkfarbe der Fenster eines Listen-Autos; vor: Regler vor dem Listen-Auto
 const $ = id => document.getElementById(id);
 const css = (c, k=1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v*k)))).join(",")})`;
 const GREYS = new Set([0, 1, 6, 7]);
@@ -290,7 +291,7 @@ function aiMask(cv) {
 function eigen(seite) {                                          // eigenes Bild statt Listen-Auto: Merkfarbe aus, Regler zurück, gezeichnete Front weg
   if (seite && S.gez) S.ph.front = null;                         // nur die von der App gezeichnete Front, nie ein eigenes Frontfoto
   S.gez = false;
-  if (S.vor) { $("len").value = S.vor.len; $("ncol").value = S.vor.ncol; S.L = +S.vor.len; syncOut(); }
+  if (S.vor) { $("gr").value = S.vor.gr; S.gr = S.vor.gr; $("ncol").value = S.vor.ncol; syncOut(); }
   if (S.vor) { $("treffer").innerHTML = ""; $("such").value = ""; }
   S.merk = null; S.vor = null;
 }
@@ -713,7 +714,16 @@ function paintAt(e) {
 }
 
 /* ---------- Ablauf ---------- */
+/* Größen: Ziel-Länge in Noppen. Passt sie nicht ohne lose Teile, wird eine Noppe mehr oder weniger genommen. S.gr = null heißt freie Länge (nur Messwerkzeug). */
+const GR = { k:[16,"klein"], m:[20,"mittel"], g:[24,"groß"] };
 function fromImages() {
+  if (!S.gr) return ausBildern();
+  const t = GR[S.gr][0]; let best = null;
+  for (const l of [t, t+1, t-1, t+2, t-2]) { S.L = l; ausBildern(); const d = S.model ? S.model.dropped : 0; if (!best || d < best.d) best = {l, d}; if (!d) break; }
+  if (S.L !== best.l) { S.L = best.l; ausBildern(); }
+
+}
+function ausBildern() {
   segment("side"); segment("front");
   const a = S.ph.side && gridFrom(S.ph.side, S.L, 0);
   S.grid = a ? a.g : null; S.HT = a ? a.rows : 0;
@@ -730,7 +740,7 @@ function renderAll() {
   const M = S.model;
   if (view) view.show(M, {wheels:true});
   const parts = allParts(), total = parts.reduce((a,p) => a + p.n, 0);
-  $("stats").textContent = M ? `${total} Teile · ${(M.L*.8).toFixed(0)} × 6,4 × ${((M.HY-1)*.32).toFixed(1).replace(".", ",")} cm` : "Noch kein Modell – Seitenfoto laden";
+  $("stats").textContent = M ? `${total} Teile · ${M.L} Noppen lang · ${(M.L*.8).toFixed(0)} × 6,4 × ${((M.HY-1)*.32).toFixed(1).replace(".", ",")} cm` : "Noch kein Modell – Seitenfoto laden";
   $("modelWarn").innerHTML = !M ? "" :
     (M.wheelsFound ? "" : `<div class="warn">Räder im Seitenfoto nicht eindeutig gefunden – Achsen wurden an Standardpositionen gesetzt.</div>`) +
     (S.fgrid ? "" : `<div class="warn">Ohne Frontfoto wird für die Breite eine typische Autoform angenommen.</div>`) +
@@ -767,8 +777,10 @@ function buildLib() {
 
 /* ---------- Bedienung ---------- */
 const syncOut = () => { for (const k of ["tol","len","ncol"]) $(k+"O").textContent = $(k).value; };
-for (const k of ["tol","len","ncol"]) $(k).oninput = () => { syncOut(); S.L = +$("len").value; fromImages(); };
-for (const k of ["face","optSlope","optTile","optGlass"]) $(k).onchange = fromGrid;
+for (const k of ["tol","ncol"]) $(k).oninput = () => { syncOut(); fromImages(); };
+$("len").oninput = () => { syncOut(); S.gr = null; S.L = +$("len").value; fromImages(); };   // freie Länge: nur das Messwerkzeug nutzt sie
+$("gr").onchange = () => { S.gr = $("gr").value; if (S.vor) S.vor.gr = S.gr; fromImages(); };   // selbst gewählte Größe bleibt auch nach einem eigenen Foto
+for (const k of ["face","optSlope","optTile","optGlass"]) $(k).onchange = () => { fromGrid(); if (S.gr && S.model && (S.model.dropped || S.L !== GR[S.gr][0])) fromImages(); };   // lose Teile: Ausweich-Länge suchen (setzt Korrekturen zurück)
 document.querySelectorAll(".drop").forEach(el => {
   const k = el.dataset.k;
   el.onclick = () => { S.target = k; $("file").value = ""; $("file").click(); };
@@ -827,10 +839,11 @@ function zeichneAuto(a) {
   x.fillStyle = "#222"; x.fillRect(100, Math.min(b2 - 26, yN + 22), 120, 22);
   x.fillStyle = "#f2cd37"; x.fillRect(34, yN + 4, 44, 18); x.fillRect(242, yN + 4, 44, 18);
   setImage("front", c);
-  if (!S.vor) S.vor = { len: $("len").value, ncol: $("ncol").value };
+  if (!S.vor) S.vor = { gr: S.gr || "m", ncol: $("ncol").value };
   S.gez = true;
   S.merk = GL;
-  $("face").value = "r"; $("len").value = Math.max(14, Math.min(28, Math.round(Lm / 240))); S.L = +$("len").value; $("ncol").value = 5; syncOut();
+  const n = Lm / 240; S.gr = n < 18 ? "k" : n < 22 ? "m" : "g";                 // Vorschlag: die Größe, die dem Vorbild am nächsten kommt
+  $("face").value = "r"; $("gr").value = S.gr; $("ncol").value = 5; syncOut();
   fromImages();
   return true;
 }
@@ -853,14 +866,14 @@ function zeigeTreffer() {
   const q = $("such").value.trim(), r = suchen(q), max = 14;
   $("treffer").innerHTML = !q ? "" : !r.length ? `<p class="hint">Nichts gefunden. Die Liste kennt ${AUTOS.length} Autos, ${(WI.sets || []).length} Sets und ${TEILE.length} Teile. Für andere Autos eine Bauart suchen (z. B. „Kombi“) oder Fotos laden.</p>`
     : r.slice(0, max).map(e => e.art === "auto" ? `<button class="tr" data-i="${e.i}"><b>${esc(e.t)}</b><small>${esc(e.u)} · antippen zum Bauen</small></button>` : `<div class="tr"><b>${esc(e.t)}</b><small>${esc(e.u)}</small></div>`).join("") + (r.length > max ? `<p class="hint">${r.length - max} weitere Treffer – genauer suchen.</p>` : "");
-  $("treffer").querySelectorAll("button.tr").forEach(b => b.onclick = () => { const a = AUTOS[+b.dataset.i]; if (zeichneAuto(a)) { $("such").value = autoName(a); $("treffer").innerHTML = `<p class="hint">Gebaut: <b>${esc(autoName(a))}</b>${a.geprueft ? "" : " – Maße ungefähr"}${a.set ? ". Dieses Auto gibt es auch als Set " + esc(a.set) : ""}. Die App hat die Ansichten selbst gezeichnet; mit eigenen Fotos wird es genauer.</p>`; } });
+  $("treffer").querySelectorAll("button.tr").forEach(b => b.onclick = () => { const a = AUTOS[+b.dataset.i]; if (zeichneAuto(a)) { $("such").value = autoName(a); $("treffer").innerHTML = `<p class="hint">Gebaut: <b>${esc(autoName(a))}</b>${a.geprueft ? "" : " – Maße ungefähr"}${a.set ? ". Dieses Auto gibt es auch als Set " + esc(a.set) : ""}. Größe ${GR[S.gr][1]} (${S.L} Noppen lang) vorgeschlagen, änderbar unter „Einstellungen“. Die App hat die Ansichten selbst gezeichnet; mit eigenen Fotos wird es genauer.</p>`; } });
 }
 if (AUTOS.length) $("such").oninput = zeigeTreffer; else $("suchBox").hidden = true;
 syncOut(); buildSwatches(); buildLib(); renderAll();
 /* Prüfwert: baut das Beispiel-Auto und fasst das ganze Modell in einer Zahl zusammen. Ändert sie sich ohne Absicht, hat sich das Bauen verändert. */
 function pruefwert() {
   // immer mit denselben Einstellungen messen: Regler und Häkchen werden auf die Grundwerte zurückgesetzt
-  S.vor = null; S.merk = null; $("tol").value = 48; $("len").value = 20; $("ncol").value = 4; $("face").value = "r";
+  S.vor = null; S.merk = null; S.gr = "m"; $("gr").value = "m"; $("tol").value = 48; $("len").value = 20; $("ncol").value = 4; $("face").value = "r";
   for (const k of ["optSlope", "optTile", "optGlass"]) $(k).checked = true;
   S.L = 20; syncOut();
   demo(); const M = S.model;
@@ -868,7 +881,7 @@ function pruefwert() {
   let h = 0; for (const c of sig) h = (h*31 + c.charCodeAt(0)) | 0;
   return { teile: M.parts.length, verworfen: M.dropped, schritte: S.steps.length, wert: h };
 }
-window.app = { S, demo, allParts, pruefwert, has3d: !!THREE, autos: AUTOS, auto: n => { const a = AUTOS.find(q => autoName(q) === n || q.name === n); return a ? zeichneAuto(a) : false; }, suchen };
+window.app = { S, demo, allParts, pruefwert, has3d: !!THREE, autos: AUTOS, auto: n => { const a = AUTOS.find(q => autoName(q) === n || q.name === n); return a ? zeichneAuto(a) : false; }, suchen, groesse: g => { $("gr").value = g; $("gr").onchange(); return S.L; } };
 </script>
 </body>
 </html>
