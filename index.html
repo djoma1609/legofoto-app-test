@@ -209,10 +209,10 @@
     <section class="card">
       <div class="bar">
         <h2 style="margin:0">Teileliste</h2><span class="sp"></span>
-        <button id="xml">BrickLink-Wunschliste (XML)</button><button id="csv">CSV</button>
+        <button id="xml">BrickLink-Wunschliste (XML)</button><button id="csv">CSV</button><button id="ldr" title="Datei für das kostenlose Programm BrickLink Studio am Computer (nicht am Handy)">Modell für BrickLink Studio (Computer)</button>
       </div>
       <div class="scroll" style="margin-top:8px"><table id="parts"></table></div>
-      <p class="hint">Die XML-Datei lässt sich bei BrickLink unter „Wanted List → Upload“ einlesen. Nicht jedes Teil gibt es in jeder Farbe – vor dem Kauf prüfen. Die Teile passen auch zu kompatiblen Klemmbaustein-Marken. Kein offizielles LEGO®-Produkt.</p>
+      <p class="hint">Die XML-Datei lässt sich bei BrickLink unter „Wanted List → Upload“ einlesen. „Modell für BrickLink Studio“ speichert das Auto als LDraw-Datei: in Studio (kostenloses Programm von BrickLink) öffnen oder importieren, dort lässt sich der Halt prüfen und eine Anleitung erzeugen. Nicht jedes Teil gibt es in jeder Farbe – vor dem Kauf prüfen. Die Teile passen auch zu kompatiblen Klemmbaustein-Marken. Kein offizielles LEGO®-Produkt.</p>
       <details style="margin-top:10px">
         <summary>Teilebibliothek für Autos</summary>
         <p class="hint">Stammt aus den Dateien im Ordner „wissen“. „aktiv“ = wird vom Generator schon automatisch verbaut; „vorgemerkt“ = bekannt, aber noch nicht automatisch eingesetzt; „Nr. ungeprüft“ = Teilenummer noch nicht an einer Quelle bestätigt. Auf schmalen Bildschirmen steht der Status ganz rechts – die Tabelle seitlich wischen.</p>
@@ -263,7 +263,7 @@ const VOR = WI.vorkommen || null, belegt = (part, ci) => !VOR || !!(VOR[part] &&
 const frei = nr => TEILE.some(t => t.nr === nr && t.app) ? nr : null;     // Sonderteil nur, wenn es in wissen/teile.js freigegeben ist
 const ROUND_PLATE = frei("6141"), ROUND_TILE = frei("98138");
 const STUD = 8, PL = 3.2, W = 8;          // mm, mm, Breite in Noppen
-const WHEEL_R = 12, WHEEL_W = 12, WHEEL_Y = 6.1;
+const WHEEL_R = 12, WHEEL_W = 11.2, WHEEL_Y = 8.8, WHEEL_Z = 1.6;   // mm; wie im eingelesenen Set 76897: Radmitte 22 LDraw-Einheiten über der Unterkante des Achssteins, Reifenmitte 16 außerhalb seiner Stirnseite
 
 /* ---------- Zustand ---------- */
 const S = { ph:{side:null, front:null}, L:20, HT:0, grid:null, fgrid:null, paint:-1, model:null, step:0, steps:[], target:"side", merk:null, vor:null, gr:"m" };   // merk: Merkfarbe der Fenster eines Listen-Autos; vor: Regler vor dem Listen-Auto
@@ -509,10 +509,25 @@ function buildModelOnce(force) {
   { const innen = []; for (let x = 0; x < L; x++) for (let y = 0; y < HY; y++) for (let z = 0; z < W; z++) if (cells[I(x,y,z)] === GLASS && at(x-1,y,z) >= 0 && at(x+1,y,z) >= 0 && at(x,y,z-1) >= 0 && at(x,y,z+1) >= 0 && at(x,y+1,z) >= 0) innen.push(I(x,y,z));
     for (const i of innen) cells[i] = main; }
   // Radkästen und Achssteine
-  const wheels = [];
+  const wheels = [], mg = [], MUD = frei("18974"), bogen = new Uint8Array(cells.length);     // bogen: Lage über dem Rad-Ausschnitt – dort Platten statt Fliesen, damit sie den Bogen überbrücken
   for (const c of cxs) {
-    for (let x = 0; x < L; x++) for (let y = 0; y < HY; y++)
-      if (Math.hypot((x+.5)*STUD - c*STUD, (y+.5)*PL - WHEEL_Y) < WHEEL_R + 1.8) { cells[I(x,y,0)] = -1; cells[I(x,y,W-1)] = -1; }
+    // Radhaus wie im Set 76897 (dort nachgemessen, siehe wissen/LIESMICH.md). Über dem Rad sind die zwei äußeren Reihen mindestens 8 Platten hoch (Reifen-Oberkante 6,5 Platten).
+    // Radkasten-Teil 18974, wenn es das in der Wagenfarbe gibt. Seine echte Form: oben 2 × 2 Noppen (Lage 7) über den zwei mittleren Spalten, darunter innen ein Block, der auf dem Achsstein sitzt (Lagen 4–6);
+    // an beiden Enden außen ein Bein (Lagen 1–6, oben eine Noppe) und innen ein Steg (Lage 4). Alles andere in seinem Kasten bleibt für normale Teile frei – so ist es im Set auch gefüllt.
+    const kasten = !!MUD && belegt(MUD, main);
+    for (const zo of [0, W-1]) { const zi = zo ? W-2 : 1;
+      for (let x = c-2; x < c+2; x++) for (const z of [zo, zi]) for (let y = 0; y < 8; y++) if (cells[I(x,y,z)] < 0) cells[I(x,y,z)] = main;
+      if (kasten) { const ex = [];
+        for (let x = c-2; x < c+2; x++) { const mitte = x === c-1 || x === c;
+          cells[I(x,0,zo)] = -1;
+          for (let y = 1; y < 7; y++) { cells[I(x,y,zo)] = -1; if (!mitte) ex.push(I(x,y,zo)); }
+          if (mitte) { for (let y = 4; y < 7; y++) { cells[I(x,y,zi)] = -1; ex.push(I(x,y,zi)); } for (const z of [zo, zi]) { cells[I(x,7,z)] = main; fixed[I(x,7,z)] = 1; } }
+          else { cells[I(x,4,zi)] = -1; ex.push(I(x,4,zi)); } }
+        mg.push({x:c-1, y:7, z:Math.min(zo,zi), dx:2, dz:2, h:1, color:main, part:MUD, kind:"mudguard", aussen: zo ? 1 : -1, ex}); }
+      else for (let x = c-2; x < c+2; x++) { bogen[I(x,7,zo)] = bogen[I(x,7,zi)] = 1; for (let y = 0; y < 7; y++) {            // ohne das Teil: Ausschnitt aus Platten, jede Zelle weg, die der Reifen berührt
+        const nx = Math.max(x*STUD, Math.min((x+1)*STUD, c*STUD)), ny = Math.max(y*PL, Math.min((y+1)*PL, WHEEL_Y));
+        if (Math.hypot(nx - c*STUD, ny - WHEEL_Y) < WHEEL_R + .6) cells[I(x,y,zo)] = -1; } }
+    }
     for (const x of [c-1, c]) for (let z = 1; z < W-1; z++) for (let y = 0; y < 4; y++) { cells[I(x,y,z)] = DGRAY; fixed[I(x,y,z)] = 1; }
     wheels.push({cx:c});
   }
@@ -523,6 +538,7 @@ function buildModelOnce(force) {
   const owner = new Int32Array(cells.length).fill(-1); let parts = [];
   const put = p => { const id = parts.length; parts.push(p); for (let a = 0; a < p.dx; a++) for (let b = 0; b < p.dz; b++) for (let k = 0; k < p.h; k++) owner[I(p.x+a, p.y+k, p.z+b)] = id; };
   for (const w of wheels) put({x:w.cx-1, y:0, z:1, dx:2, dz:6, h:4, color:DGRAY, part:AXLE, kind:"axle"});
+  for (const p of mg) { const id = parts.length; put(p); for (const e of p.ex) owner[e] = id; }
 
   // Schrägen und Bögen auf Stufen setzen
   const slopeAt = new Uint8Array(L*W), SA = (x,z) => z*L + x; let sl = [];
@@ -558,7 +574,7 @@ function buildModelOnce(force) {
   }
   // Fliesen: oberste Lage jeder Säule ohne Schräge
   const tile = new Uint8Array(cells.length);
-  if ($("optTile").checked) for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) { const t = T[x][z]; if (t && !slopeAt[SA(x,z)] && !fixed[I(x,t-1,z)] && !(force && t <= 4 + force)) tile[I(x,t-1,z)] = 1; }
+  if ($("optTile").checked) for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) { const t = T[x][z]; if (t && !slopeAt[SA(x,z)] && !fixed[I(x,t-1,z)] && !bogen[I(x,t-1,z)] && !(force && t <= 4 + force)) tile[I(x,t-1,z)] = 1; }
 
   // Steine, Platten und Fliesen legen
   const inner = new Uint8Array(cells.length);
@@ -609,6 +625,7 @@ function buildModelOnce(force) {
   // Teile ohne Verbindung zum Hauptkörper weglassen
   const par = parts.map((_,i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
   parts.forEach((p,i) => { const yt = p.y + p.h; if (yt >= HY) return;
+    if (p.ex) for (const e of p.ex) { const o = owner[e + W*L]; if (o >= 0 && o !== i) par[find(i)] = find(o); }      // was auf Bein und Steg des Radkastens steckt
     for (let a = 0; a < p.dx; a++) for (let b = 0; b < p.dz; b++) { const o = owner[I(p.x+a, yt, p.z+b)]; if (o >= 0) par[find(i)] = find(o); } });
   const size = new Map(); parts.forEach((p,i) => { const f = find(i); size.set(f, (size.get(f)||0) + p.dx*p.dz*p.h); });
   const root = [...size.entries()].sort((a,b) => b[1]-a[1])[0][0];
@@ -653,6 +670,15 @@ function buildGroup(M, o) {
     if (o.upTo != null && p.y > o.upTo) continue;
     const old = o.hl != null && p.y < o.hl, key = p.color + (old ? "o" : "n");
     if (p.kind === "slope") { add(key, slopeGeo(p)); continue; }
+    if (p.kind === "mudguard") {                                  // Radkasten: oben 2 × 2 Noppen, außen die Schürze mit dem Radbogen über 4 Noppen Länge, eine halbe Noppe über die Karosserie hinaus
+      const w = 4*STUD, d = p.dz*STUD, x0 = (p.x-1)*STUD, y0 = p.y*PL, z0 = p.z*STUD, a = p.aussen, zf = a > 0 ? z0 + d : z0;
+      add(key, new THREE.BoxGeometry(2*STUD-.3, PL-.06, d+4-.3).translate(x0+w/2, y0+PL/2, z0+d/2 + a*2));
+      add(key, new THREE.BoxGeometry(2*STUD-.3, 3*PL, STUD-.3).translate(x0+w/2, y0-1.5*PL, a > 0 ? z0+STUD/2 : z0+d-STUD/2));
+      const s = new THREE.Shape(), r = WHEEL_R + 1.5, cy = WHEEL_Y - PL, k = Math.sqrt(r*r - cy*cy), H = y0 - PL, q = Math.asin(cy/r);
+      s.moveTo(0,0); s.lineTo(w/2-k,0); s.absarc(w/2, cy, r, Math.PI + q, -q, true); s.lineTo(w,0); s.lineTo(w,H); s.lineTo(0,H); s.lineTo(0,0);
+      add(key, new THREE.ExtrudeGeometry(s, {depth:STUD+4-.3, bevelEnabled:false, curveSegments:10}).translate(x0, PL, a > 0 ? zf - STUD + .15 : zf - 4 + .15));
+      for (let i = 0; i < 2; i++) for (let b = 0; b < p.dz; b++) add(key, new THREE.CylinderGeometry(2.4, 2.4, 1.7, 14).translate(x0 + (i+1.5)*STUD, y0 + PL + .85, z0 + (b+.5)*STUD));
+      continue; }
     const w = p.dx*STUD, d = p.dz*STUD, hh = p.h*PL, x0 = p.x*STUD, y0 = p.y*PL, z0 = p.z*STUD;
     if (p.round) { add(key, new THREE.CylinderGeometry(3.9, 3.9, hh-.06, 20).translate(x0+w/2, y0+hh/2, z0+d/2));
       if (p.kind !== "tile") add(key, new THREE.CylinderGeometry(2.4, 2.4, 1.7, 14).translate(x0+w/2, y0+hh+.85, z0+d/2));
@@ -675,7 +701,7 @@ function buildGroup(M, o) {
   }
   const eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.Float32BufferAttribute(ed, 3));
   grp.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:0x000000, transparent:true, opacity:.22})));
-  if (o.wheels) for (const w of M.wheels) for (const zc of [WHEEL_W/2 - 1, W*STUD - WHEEL_W/2 + 1]) {
+  if (o.wheels) for (const w of M.wheels) for (const zc of [WHEEL_Z, W*STUD - WHEEL_Z]) {
     const tyre = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, WHEEL_W, 40).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x1b1b1b, roughness:.85}));
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R*.66, WHEEL_R*.66, WHEEL_W + .6, 32).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0xb4b8bc, roughness:.3, metalness:.4}));
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R*.2, WHEEL_R*.2, WHEEL_W + 1.2, 16).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x55585c}));
@@ -793,7 +819,7 @@ function renderAll() {
     (M.wheelsFound ? "" : `<div class="warn">Räder im Seitenfoto nicht eindeutig gefunden – Achsen wurden an Standardpositionen gesetzt.</div>`) +
     (S.fgrid ? "" : `<div class="warn">Ohne Frontfoto wird für die Breite eine typische Autoform angenommen.</div>`) +
     (M.dropped ? `<div class="warn">${M.dropped} Teil(e) ohne Halt wurden weggelassen.</div>` : "") +
-    (M.unbelegt ? `<div class="warn">${M.unbelegt} Teil(e) gibt es in dieser Farbe in keinem der eingelesenen Sets. In der Teileliste sind sie mit ⚠ markiert – andere Farbe wählen oder beim Händler prüfen.</div>` : (VOR ? `<p class="hint">Alle Teile sind in ihrer Farbe aus echten Sets belegt. Noch ungeprüft: ob die Felge 18976 mit dem Achspin am Achsstein sitzt.</p>` : ""));
+    (M.unbelegt ? `<div class="warn">${M.unbelegt} Teil(e) gibt es in dieser Farbe in keinem der eingelesenen Sets. In der Teileliste sind sie mit ⚠ markiert – andere Farbe wählen oder beim Händler prüfen.</div>` : (VOR ? `<p class="hint">Alle Teile sind in ihrer Farbe aus echten Sets belegt. Noch nicht gesichert: ob die Felge so auf den Radhalter passt – vor dem Bestellen an einem Rad ausprobieren.</p>` : ""));
   $("parts").innerHTML = `<tr><th>Anzahl</th><th>Teil</th><th>Nr.</th><th>Farbe</th></tr>` +
     parts.map(p => `<tr><td class="n">${p.n}</td><td>${p.name}${belegt(p.part, p.color) ? "" : " ⚠"}</td><td>${p.part}</td><td>${chip(p.color)}${COLORS[p.color].de}</td></tr>`).join("");
   $("zuBau").disabled = !M; document.querySelector('#weg button[data-s="3"]').disabled = !M;
@@ -855,6 +881,26 @@ window.addEventListener("pointerup", () => down = false);
 window.addEventListener("resize", () => { if (view) view.draw(); if (stepView) stepView.draw(); renderPlan($("stepPlan"), S.model, S.steps[S.step] && S.steps[S.step].y); });
 $("xml").onclick = () => download("wunschliste.xml",
   `<INVENTORY>\n${allParts().map(p => `<ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>${BL[p.part] || p.part}</ITEMID><COLOR>${COLORS[p.color].bl}</COLOR><MINQTY>${p.n}</MINQTY></ITEM>`).join("\n")}\n</INVENTORY>\n`, "text/xml");
+/* Modell als LDraw-Datei: öffnet BrickLink Studio (und jedes andere LDraw-Programm). Lage der Teile an der LDraw-Teilebibliothek geprüft (werkzeug/messen.html);
+   ungeprüft bleibt der Sitz der Räder am Achsstein. Je Bauschritt ein STEP, damit Studio die Anleitung übernimmt. LDraw: 1 Noppe = 20, 1 Platte = 8, y zeigt nach unten. */
+function alsLdraw() {
+  const M = S.model; if (!M) return "";
+  const R = ["1 0 0 0 1 0 0 0 1", "0 0 1 0 1 0 -1 0 0", "-1 0 0 0 1 0 0 0 -1", "0 0 -1 0 1 0 1 0 0"];   // Drehung um die Hochachse: 0°, 90°, 180°, 270°
+  const out = ["0 " + $("was").textContent, "0 Name: steine-auto.ldr", "0 Author: Foto → Klemmbaustein-Auto (maschinell erzeugt)"];
+  const zeile = (c, x, y, z, r, part) => out.push(`1 ${COLORS[c].ldraw} ${x} ${y} ${z} ${R[r]} ${part}.dat`);
+  for (const st of S.steps) {
+    if (st.wheels) for (const w of M.wheels) for (const s of [0, 1]) {            // Felge und Reifen außen am Achsstein, Pin dazwischen
+      const o = s ? -1 : 1, f = s ? -140 : -20;                                    // f = Stirnseite des Achssteins, o = Richtung nach außen. Lage von Pin und Reifen wie im Set 76897; Felge 18976 ungeprüft
+      zeile(BEIGE, w.cx*20, -22, f, s ? 3 : 1, PIN); zeile(BLACK, w.cx*20, -22, f + o*10, s ? 0 : 2, RIM); zeile(BLACK, w.cx*20, -22, f + o*16, s ? 0 : 2, TYRE); }
+    else for (const p of M.parts) { if (p.y !== st.y) continue;
+      const cx = (p.x + p.dx/2)*20, cz = -(p.z + p.dz/2)*20;
+      if (p.kind === "slope") zeile(p.color, cx, -p.y*8, cz, p.dirz === 1 ? 0 : p.dirz === -1 ? 2 : p.dirx === 1 ? 3 : 1, p.part);   // Schrägen: Ursprung unten, hohe Seite bei +z
+      else zeile(p.color, cx, -(p.y + p.h)*8, cz, p.kind === "mudguard" ? (p.aussen < 0 ? 2 : 0) : p.dx >= p.dz ? 0 : 1, p.part); }                                              // Platten, Fliesen, Achsstein: Ursprung oben, lange Seite längs x
+    out.push("0 STEP");
+  }
+  return out.join("\r\n") + "\r\n";
+}
+$("ldr").onclick = () => download("steine-auto.ldr", alsLdraw(), "text/plain");
 $("csv").onclick = () => download("teileliste.csv",
   "﻿Anzahl;Teil;Teilenummer;Farbe;BrickLink-Farb-ID\n" + allParts().map(p => `${p.n};${p.name};${p.part};${COLORS[p.color].de};${COLORS[p.color].bl}`).join("\n"), "text/csv");
 
@@ -936,7 +982,7 @@ function pruefwert() {
   let h = 0; for (const c of sig) h = (h*31 + c.charCodeAt(0)) | 0;
   return { teile: M.parts.length, verworfen: M.dropped, schritte: S.steps.length, wert: h };
 }
-window.app = { S, demo, allParts, pruefwert, has3d: !!THREE, autos: AUTOS, auto: n => { const a = AUTOS.find(q => autoName(q) === n || q.name === n); return a ? zeichneAuto(a) : false; }, suchen, seite, groesse: g => { $("gr").value = g; $("gr").onchange(); return S.L; } };
+window.app = { S, demo, allParts, pruefwert, has3d: !!THREE, autos: AUTOS, auto: n => { const a = AUTOS.find(q => autoName(q) === n || q.name === n); return a ? zeichneAuto(a) : false; }, suchen, seite, ldraw: alsLdraw, groesse: g => { $("gr").value = g; $("gr").onchange(); return S.L; } };
 </script>
 </body>
 </html>

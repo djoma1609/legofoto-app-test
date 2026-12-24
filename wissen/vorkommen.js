@@ -5,6 +5,7 @@
    Die App verbaut ein Teil nur in einer hier aufgeführten Farbe und weicht sonst auf kleinere Teile aus. Bekommt ein Teil in teile.js app:true, braucht es hier eine Zeile. */
 window.WISSEN = window.WISSEN || {};
 window.WISSEN.vorkommen = {
+  "18974":[0,1,14,15],
   "11477":[0,1,2,4,14,15,19,25,27,28,70,71,72,73,85,191,272,288,320,322,378,484],
   "15068":[0,1,2,4,14,15,19,25,27,28,29,70,71,72,85,191,272,288,320,322,378,484],
   "2431":[0,1,2,4,14,15,19,25,27,28,29,70,71,72,73,85,191,272,288,320,322,378,484],
