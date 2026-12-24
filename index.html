@@ -29,6 +29,7 @@
   body.s1 .solo.p1, body.s2 .solo.p2 { display:block; }
   body.liste .nurFoto { display:none !important; }
   body:not(.liste) .nurListe { display:none; }
+  body.liste:not(.eigenFront) .nurFront { display:none; }
   body.liste #prev_side, body.liste:not(.eigenFront) #prev_front, body.liste #warn_side, body.liste:not(.eigenFront) #warn_front { display:none; }   /* gezeichnete Ansichten eines Listen-Autos zeigt die App nicht */
   @media (max-width: 900px) {                                  /* am Handy zuerst das Modell, dann die Einstellungen */
     main .col { display:contents; }
@@ -129,7 +130,7 @@
 <div class="solo p2">
     <section class="card">
       <h2><span class="num">2</span> Eigene Fotos</h2>
-      <p class="hint nurListe" style="margin:0 0 10px">Gerade ist ein Auto aus der Liste gewählt. Es bleibt, bis du ein eigenes Seitenfoto lädst – das ersetzt es.</p>
+      <p class="hint nurListe" style="margin:0 0 10px">Gerade ist ein Auto aus der Liste gewählt. Es bleibt, bis du ein eigenes Seitenfoto oder das Beispiel-Auto lädst. Ein eigenes Frontfoto allein verfeinert nur die Front.</p>
       <div class="photos">
         <div>
           <div class="drop" data-k="side"><b>Seitenansicht</b>Pflicht – <span class="maus">hierher ziehen oder klicken</span><span class="finger">antippen und Foto wählen</span></div>
@@ -141,9 +142,9 @@
         </div>
       </div>
       <input id="file" type="file" accept="image/*" hidden>
-      <div class="bar" style="margin-top:10px"><button id="demo">Beispiel-Auto laden</button><button id="noFront">Frontfoto entfernen</button></div>
-      <label class="row" style="margin-top:12px">Hintergrund<input id="tol" type="range" min="10" max="140" value="48"><output id="tolO"></output></label>
-      <label class="row">Front zeigt nach<select id="face" style="grid-column:2/4"><option value="r">rechts</option><option value="l">links</option></select></label>
+      <div class="bar" style="margin-top:10px"><button id="demo">Beispiel-Auto laden</button><button id="noFront" class="nurFront">Frontfoto entfernen</button></div>
+      <label class="row nurFoto" style="margin-top:12px">Hintergrund<input id="tol" type="range" min="10" max="140" value="48"><output id="tolO"></output></label>
+      <label class="row nurFoto">Front zeigt nach<select id="face" style="grid-column:2/4"><option value="r">rechts</option><option value="l">links</option></select></label>
       <p class="hint" id="aiStat"></p>
       <p class="hint">Die Seite liefert Länge, Höhenverlauf und Farben. Die Front liefert, wie breit das Auto in welcher Höhe ist, und die Farben der Nase. Ruhiger Hintergrund hilft. Wird das Auto in der Vorschau nicht sauber freigestellt, den Regler „Hintergrund“ verstellen.</p>
       <div class="bar" style="margin-top:12px"><button id="zuSuche">‹ Zur Suche</button><span class="sp"></span><button id="zuBau" class="primary" disabled>Bauen ›</button></div>
@@ -327,7 +328,7 @@ function aiMask(cv) {
 function eigen(seite) {                                          // eigenes Bild statt Listen-Auto: Merkfarbe aus, Regler zurück, gezeichnete Front weg
   if (seite && S.gez) S.ph.front = null;                         // nur die von der App gezeichnete Front, nie ein eigenes Frontfoto
   S.gez = false;
-  if (S.vor) { $("gr").value = S.vor.gr; S.gr = S.vor.gr; $("ncol").value = S.vor.ncol; syncOut(); }
+  if (S.vor) { $("gr").value = S.vor.gr; S.gr = S.vor.gr; $("ncol").value = S.vor.ncol; $("tol").value = S.vor.tol || 48; syncOut(); }
   if (S.vor) { $("treffer").innerHTML = ""; $("such").value = ""; }
   S.merk = null; S.vor = null; document.body.classList.remove("liste", "eigenFront"); $("was").textContent = "Auto aus eigenen Fotos"; $("wasHint").textContent = "";
 }
@@ -776,6 +777,7 @@ function fromGrid() {
 /* Seitenwechsel. Seite 2 von einem Listen-Auto aus: gezeichnete Ansichten weg, damit dort nur eigene Fotos stehen. */
 function seite(n, still) {
   if (n === 3 && !S.model) n = S.seite || 1;
+  if (n === 1 && S.seite !== 1) { $("such").value = ""; $("treffer").innerHTML = ""; }
   if (!still && S.seite && S.seite !== n) try { history.pushState({s:n}, ""); } catch (e) {}   // Zurück-Geste führt zur vorigen Seite
   S.seite = n; document.body.classList.remove("s1", "s2", "s3"); document.body.classList.add("s" + n);
   document.querySelectorAll("#weg button").forEach(b => b.classList.toggle("on", +b.dataset.s === n));
@@ -842,7 +844,7 @@ $("zuSuche").onclick = $("neuAuto").onclick = () => { $("such").value = ""; $("t
 window.addEventListener("popstate", e => seite(e.state && e.state.s || (AUTOS.length ? 1 : 2), true));
 $("zuBau").onclick = () => seite(3);
 document.querySelectorAll("#weg button").forEach(b => b.onclick = () => seite(+b.dataset.s));
-$("noFront").onclick = () => { S.ph.front = null; fromImages(); };
+$("noFront").onclick = () => { if (S.merk && S.auto) { const g = S.gr; zeichneAuto(S.auto); if (g !== S.gr) { $("gr").value = g; $("gr").onchange(); } $("wasHint").textContent = "Aus der Liste gebaut."; } else { S.ph.front = null; fromImages(); } };   // beim Listen-Auto kommt die gezeichnete Front zurück
 $("sPrev").onclick = () => { S.step--; renderStep(); };
 $("sNext").onclick = () => { S.step++; renderStep(); };
 $("printBtn").onclick = printAll;
@@ -891,7 +893,8 @@ function zeichneAuto(a) {
   x.fillStyle = "#222"; x.fillRect(100, Math.min(b2 - 26, yN + 22), 120, 22);
   x.fillStyle = "#f2cd37"; x.fillRect(34, yN + 4, 44, 18); x.fillRect(242, yN + 4, 44, 18);
   setImage("front", c);
-  if (!S.vor) S.vor = { gr: S.gr || "m", ncol: $("ncol").value };
+  if (!S.vor) S.vor = { gr: S.gr || "m", ncol: $("ncol").value, tol: $("tol").value };
+  S.auto = a; $("tol").value = 48;
   S.gez = true;
   S.merk = GL; document.body.classList.add("liste"); document.body.classList.remove("eigenFront"); $("was").textContent = autoName(a);
   const n = Lm / 240; S.gr = n < 18 ? "k" : n < 22 ? "m" : "g";                 // Vorschlag: die Größe, die dem Vorbild am nächsten kommt
