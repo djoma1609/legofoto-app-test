@@ -533,7 +533,8 @@ function buildModelOnce(force) {
         if (pl) mg.push({x:c-2, y:7, z:Math.min(zo,zi), dx:4, dz:2, h:1, color:main, part:"3020", kind:"plate", ex:[]}); }
     }
     // Achsstein 65635, echte Form (aus der Teile-Bibliothek): unten eine Platte 2 × 6, nur an den beiden Enden ein 3 Platten hoher Stein. Die Mulde dazwischen (4 Noppen breit, Lagen 1–3) füllen normale Platten.
-    for (const x of [c-1, c]) for (let z = 1; z < W-1; z++) for (let y = 0; y < 4; y++) { cells[I(x,y,z)] = DGRAY; if (y === 0 || z === 1 || z === W-2) fixed[I(x,y,z)] = 1; }
+    for (const x of [c-1, c]) for (let z = 1; z < W-1; z++) { for (let y = 0; y < 4; y++) { const stein = y === 0 || z === 1 || z === W-2; cells[I(x,y,z)] = stein ? DGRAY : main; if (stein) fixed[I(x,y,z)] = 1; }
+      if (cells[I(x,4,z)] < 0) cells[I(x,4,z)] = main; }      // Mulde in Wagenfarbe füllen; über dem Achsstein immer mindestens eine Lage, damit er nie oben herausschaut
     wheels.push({cx:c});
   }
   const top = (x,z) => { if (x < 0 || x >= L || z < 0 || z >= W) return 0; for (let y = HY-1; y >= 0; y--) if (cells[I(x,y,z)] >= 0) return y+1; return 0; };
