@@ -2,7 +2,7 @@
    WICHTIG: Reihenfolge nie ändern und nichts löschen – die App merkt sich Farben über ihre Position. Neue Farben nur ans Ende, mit app:false.
    bl = BrickLink-Farbnummer (für die Bestellliste). ldraw = Farbnummer in digitalen LDraw-Modellen.
    app:true = die App darf diese Farbe beim Bauen wählen. Eine neue Farbe mit app:true verändert sofort jedes Modell.
-   Herkunft: ldraw, ldrawName und ldrawRgb sind am 22.12.2026 mit der amtlichen LDraw-Farbliste (LDConfig.ldr, Ausgabe 2026-12-14) abgeglichen – alle 24 Nummern gibt es dort.
+   Herkunft: ldraw, ldrawName und ldrawRgb sind am 22.12.2026 mit der amtlichen LDraw-Farbliste (LDConfig.ldr, Ausgabe 2026-12-14) abgeglichen – alle 24 Nummern gibt es dort. Die zwei Lichtfarben am Ende (36, 47) kamen am 25.12.2026 aus derselben Liste dazu.
    rgb ist der Farbwert, mit dem die App Fotofarben zuordnet. Er stammt aus dem Gedächtnis und weicht teils deutlich vom LDraw-Wert ab (am stärksten Sandgrün, Azurblau, Hellorange).
    Er wurde bewusst nicht ersetzt, weil sich sonst jedes Modell ändert. bl (BrickLink-Nummern) ist weiter ungeprüft. */
 window.WISSEN = window.WISSEN || {};
@@ -31,4 +31,6 @@ window.WISSEN.farben = [
   {bl:104, ldraw:29,  de:"Rosa",          rgb:[228,173,200], app:true, ldrawName:"Bright_Pink", ldrawRgb:[255,158,205]},
   {bl:89,  ldraw:85,  de:"Dunkelviolett", rgb:[63,54,145], app:true, ldrawName:"Medium_Lilac", ldrawRgb:[68,26,145]},
   {bl:13,  ldraw:40,  de:"Transparent-Schwarz", rgb:[70,62,58], trans:true, app:true, ldrawName:"Trans_Brown", ldrawRgb:[99,95,82]},
+  {bl:17,  ldraw:36,  de:"Transparent-Rot",  rgb:[201,26,9], trans:true, app:false, ldrawName:"Trans_Red", ldrawRgb:[201,26,9]},        /* nur für Rücklichter; Farbwert aus LDConfig.ldr, bl ungeprüft */
+  {bl:12,  ldraw:47,  de:"Transparent-Klar", rgb:[226,236,246], trans:true, app:false, ldrawName:"Trans_Clear", ldrawRgb:[252,252,252]},  /* nur für Scheinwerfer; ldrawRgb aus LDConfig.ldr, rgb für die Anzeige leicht bläulich (sonst auf Weiß unsichtbar), bl ungeprüft */
 ];
